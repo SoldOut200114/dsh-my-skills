@@ -1,0 +1,44 @@
+{
+  "name": "@local/skill-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A SKILL platform page in the left sidebar whose content is a React project you edit in place.",
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "source.js",
+    "skill-store.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "content",
+    "README.md",
+    "icon.svg"
+  ],
+  "dependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  }
+}

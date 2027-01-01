@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SKILL platform",
+    "description": "Adds a SKILL platform page to the left sidebar whose content is a React project bundled on demand, loaded from a local directory picked in the system picker or typed by hand or from a Git repository the plugin clones. The status bar shows the source and opens a form to switch it; Sync re-pulls the repository (or re-scans the directory), installs the project's declared dependencies, and re-renders in place about a second later, with no DSH restart. Packages the content imports, such as dayjs or antd, are installed into the plugin's own dependency root automatically, so your project files are not modified; React, React DOM, and TanStack Virtual come from the page, so the panel and the host share one React. Build errors appear at the bottom of the page while the last good content stays, and a crashing component shows its stack in the page. Your code runs with full page privileges. Switches are part of your own content/panel.tsx: importing useSkills from @skill-platform/api installs a skill declared under content/skill into DSH so the model can call it on its next step, and removes it when switched off; turning the plugin off also withdraws installed skills.; the configured content stays untouched."
+  }
+}

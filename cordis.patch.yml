@@ -1,0 +1,12 @@
+# Insert the skill-platform row. The Host half bundles the panel content from a
+# local directory or a Git repository; the Client half owns the sidebar entry and
+# the page it opens.
+- insert:
+    - id: skill-platform
+      name: '@local/skill-platform'
+      config:
+        entry: panel.tsx
+        source:
+          kind: local
+          dir: content
+          install: auto
