@@ -1056,7 +1056,7 @@ html[data-platform="darwin"] .skpl-page {
         const source = view.info?.source ?? null
         setSheet({
           kind: source?.kind === 'git' ? 'git' : 'local',
-          dir: source?.dir ?? 'content',
+          dir: source?.dir || 'content',
           repo: source?.repo ?? '',
           ref: source?.ref ?? '',
           subdir: source?.subdir ?? '',

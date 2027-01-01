@@ -10,7 +10,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const SANDBOX_DIR = '.skill-platform'
@@ -27,9 +27,13 @@ const PROVIDED_PACKAGES = new Set(['react', 'react-dom', 'react-dom/client', 're
 /** Fixed vocabulary for one source description. */
 export const DEFAULT_SOURCE = { kind: 'local', dir: 'content', repo: '', ref: '', subdir: '', install: 'auto' }
 
-/** Sandbox paths for one installed plugin directory. */
-export function projectPaths(pluginDir) {
-  const root = join(pluginDir, SANDBOX_DIR)
+/**
+ * Sandbox paths for one installed plugin directory.
+ * @param pluginDir - the installed package directory (may be replaced on update).
+ * @param stateRoot - persistent state directory; defaults to the package directory.
+ */
+export function projectPaths(pluginDir, stateRoot = join(pluginDir, SANDBOX_DIR)) {
+  const root = resolve(stateRoot)
   return {
     root,
     stateFile: join(root, STATE_FILE),
@@ -38,6 +42,30 @@ export function projectPaths(pluginDir) {
     depsManifest: join(root, DEPS_DIR, 'package.json'),
     depsRoot: join(root, DEPS_DIR, 'node_modules'),
   }
+}
+
+/**
+ * Copy the small state files from the legacy in-package sandbox once, so an
+ * existing source override and installed-skill list survive the move to the
+ * profile state directory. Checkouts and installed dependencies are caches and
+ * are rebuilt on demand, not copied.
+ * @param pluginDir - the package directory that may hold a legacy sandbox.
+ * @param paths - the new sandbox paths.
+ * @returns the names of the legacy files that were copied.
+ */
+export function migrateLegacyState(pluginDir, paths) {
+  const legacy = join(pluginDir, SANDBOX_DIR)
+  if (resolve(legacy) === paths.root) return []
+  const copied = []
+  for (const name of ['source.json', 'skills.json']) {
+    const from = join(legacy, name)
+    const to = join(paths.root, name)
+    if (!existsSync(from) || existsSync(to)) continue
+    mkdirSync(paths.root, { recursive: true })
+    copyFileSync(from, to)
+    copied.push(name)
+  }
+  return copied
 }
 
 /**
@@ -53,7 +81,9 @@ export function normalizeSource(raw, fallback = DEFAULT_SOURCE) {
   const text = (value, otherwise) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : otherwise)
   return {
     kind,
-    dir: text(input.dir, kind === 'local' ? fallback.dir : fallback.dir),
+    // `dir` only means something to a local source; a repository source is
+    // rooted at its checkout and must not carry a stale local path around.
+    dir: kind === 'local' ? text(input.dir, fallback.dir) : '',
     repo: text(input.repo, kind === 'git' ? fallback.repo : ''),
     ref: text(input.ref, ''),
     subdir: text(input.subdir, ''),

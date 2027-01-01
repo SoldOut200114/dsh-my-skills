@@ -17,12 +17,14 @@ English summary: this bundle adds a sidebar page that renders a React project it
 
 | 来源 | 字段 | 说明 |
 | --- | --- | --- |
-| 本地目录 | 目录 | 点「浏览…」用系统的目录选择器挑一个目录（写入绝对路径），也可以手填相对插件目录的路径；默认 `content` |
-| Git 仓库 | 仓库地址、分支、子目录 | `git clone --depth 1` 到本插件的 `.skill-platform/repos/` 下；子目录用于「仓库里的子工程」 |
+| 本地目录 | 目录 | 点「浏览…」用系统的目录选择器挑一个目录（写入绝对路径），也可以手填相对插件目录的路径（例如 `content`） |
+| Git 仓库 | 仓库地址、分支、子目录 | `git clone --depth 1` 到 profile 状态目录的 `.skill-platform/repos/` 下；子目录用于「仓库里的子工程」 |
 
 - 地址可以是 `https://…`、`git@…`、也可以是本机的另一个 Git 目录（走你机器上的 git 凭据，插件不保存 token）。
-- 表单里的选择会写到 `.skill-platform/source.json`，重启后仍然生效；「恢复默认」清掉这份覆盖，回到 `cordis.patch.yml` 里的配置。
+- 默认来源是 `cordis.patch.yml` 里的 Git 仓库 `git@github.com:SoldOut200114/my-skills.git`（分支 `master`）；首次加载会自动 clone，不需要先填表。
+- 表单里的选择会写到 profile 状态目录的 `.skill-platform/source.json`，重启后仍然生效；「恢复默认」清掉这份覆盖，回到 `cordis.patch.yml` 里的默认来源。
 - 首次指向一个仓库时，面板会自动开始克隆，状态条显示「正在同步内容…」，克隆完成后自动渲染。
+- 运行时状态（来源覆盖、已装技能记录、仓库克隆、额外依赖）放在 profile 目录的 `.skill-platform/` 下（Web 默认是 `$DSH_HOME/profiles/web/.skill-platform/`），**不在插件安装目录里**；重装、升级插件不会清掉这些状态。旧版本放在插件包内的 `source.json` / `skills.json` 会在第一次启动时自动迁移过来。
 
 ## 技能：标准 SKILL.md 格式
 
@@ -103,7 +105,7 @@ tags: 代码, 审查
 
 - **安装** → 立即 `ctx.skills.register()` 进 DSH 全局技能层，模型**下一步**就能看到并 `skill` 加载正文。
 - **卸载** → 立即注销，技能从目录消失。
-- 开关状态写在 `.skill-platform/skills.json`，插件重载或 DSH 重启后自动恢复；项目里已删除的技能在恢复时被丢弃并清理记录。
+- 开关状态写在 profile 状态目录的 `.skill-platform/skills.json`，插件重载或 DSH 重启后自动恢复；项目里已删除的技能在恢复时被丢弃并清理记录。
 
 ### 复用到其他 agent
 
@@ -163,7 +165,7 @@ export default function Panel() {
 
 三条路径都有覆盖：
 
-1. **自动补齐**：构建时 esbuild 报 `Could not resolve "dayjs"`，插件会把缺的包安装到 `.skill-platform/deps/node_modules`，再重试一次构建。**不会修改你的项目文件**，也不影响别的项目；状态条会提示「已自动安装依赖：dayjs」。表单里的「缺失依赖」可选 `自动安装`（默认）或 `不自动安装`。
+1. **自动补齐**：构建时 esbuild 报 `Could not resolve "dayjs"`，插件会把缺的包安装到 profile 状态目录的 `.skill-platform/deps/node_modules`，再重试一次构建。**不会修改你的项目文件**，也不影响别的项目；状态条会提示「已自动安装依赖：dayjs」。表单里的「缺失依赖」可选 `自动安装`（默认）或 `不自动安装`。
 2. **项目自带依赖**：内容目录里有 `package.json`（远程仓库通常都有），同步时会在**该目录**里执行 `npm install`。
 3. **页面自带的运行时**：`react`、`react-dom`、`react/jsx-runtime`、`@tanstack/react-virtual` 由 DSH 页面提供，永远不打进产物、也不重复安装——所以面板里的组件和宿主共用同一个 React，antd 的 Modal/Select 等 portal 也能正常工作。
 
@@ -190,7 +192,7 @@ export default function Panel() {
 - 你写的代码以**本页权限**直接运行（可访问 `window`、`fetch`、`localStorage`），只有可导入的模块受限于页面提供的 React 家族。
 - 页面 CSS 对整页生效，没有作用域隔离；建议给类名加前缀（示例内容用 `sp-`）。
 - 远程仓库只读：插件不会往仓库里推送，也不会修改克隆下来的文件（依赖目录除外）。
-- 自动安装会执行 npm 包的安装脚本；不接受的话把「缺失依赖」设为「不自动安装」，改为在内容目录／`.skill-platform/deps` 里手动安装。
+- 自动安装会执行 npm 包的安装脚本；不接受的话把「缺失依赖」设为「不自动安装」，改为在内容目录／profile 状态目录的 `.skill-platform/deps` 里手动安装。
 - 依赖 `esbuild`（已随本目录安装）。删掉 `node_modules` 后页面会提示缺少 esbuild，执行 `npm install` 恢复。
 - 内容通过本页的模块求值渲染（`new Function`），因此若将来 DSH 页面启用严格 CSP 的 `unsafe-eval` 限制，这条路径需要替换。
 - **改动生效范围**：内容目录（`panel.tsx`、`panel.css`、`skill/*/SKILL.md`）保存后即生效；宿主侧代码（`index.js`、`skill-store.js`、`client.js`）的改动需要重载插件或重启 DSH 才会生效。
@@ -203,7 +205,7 @@ export default function Panel() {
 | `source.js` | Host：来源规格与持久化、git 克隆与刷新、依赖安装、缺失包识别 |
 | `skill-store.js` | Host：解析 `content/skill/*/SKILL.md`、注册/注销 DSH 技能、持久化开关状态 |
 | `client.js` | Client：左侧栏入口、页面外壳、轮询、来源表单、同步按钮、错误边界，以及给内容用的 `@skill-platform/api` 能力 |
-| `content/panel.tsx` | 本地来源的默认内容（可以随便改） |
+| `content/panel.tsx` | 本地来源的示例内容（可选；默认 Git 来源会用自己的 `index.tsx`） |
 | `content/panel.css` | 对应样式（可以随便改） |
 | `content/skill/<id>/SKILL.md` | 标准 agent skill 格式的技能声明（可以随便增删） |
-| `.skill-platform/` | 运行时目录：仓库克隆、额外依赖、来源覆盖、已装技能记录（不参与打包） |
+| `.skill-platform/` | 旧版放在插件包内的运行时目录；现在状态在 profile 目录的 `.skill-platform/`（仓库克隆、额外依赖、来源覆盖、已装技能记录），不参与打包 |

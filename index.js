@@ -19,6 +19,7 @@ import {
   describeSource,
   ensureProjectDependencies,
   installPackages,
+  migrateLegacyState,
   missingPackages,
   normalizeSource,
   projectPaths,
@@ -65,7 +66,12 @@ const PANEL_API = '@skill-platform/api'
  * The work itself lives in `createPlatform`, so it can be exercised directly.
  */
 export function apply(ctx, config) {
-  const platform = createPlatform({ pluginDir: HERE, config })
+  const platform = createPlatform({
+    pluginDir: HERE,
+    config,
+    stateRoot: stateRootForProfile(HERE, ctx.get('profileContext')),
+    logger: ctx.logger,
+  })
 
   // The skill registry is optional: without it the panel still renders, and the
   // install switches report that no registry exists.
@@ -128,8 +134,13 @@ export function apply(ctx, config) {
  * @param options - the plugin directory and its Loader config.
  * @returns the operations the three routes call.
  */
-export function createPlatform({ pluginDir, config }) {
-  const paths = projectPaths(pluginDir)
+export function createPlatform({ pluginDir, config, stateRoot, logger }) {
+  const paths = projectPaths(pluginDir, stateRoot)
+  try {
+    migrateLegacyState(pluginDir, paths)
+  } catch (error) {
+    logger?.warn?.('skill-platform: legacy state could not be migrated: %s', describe(error))
+  }
   const skills = createSkillManager({
     paths,
     resolveContentDir: async () => {
@@ -196,6 +207,20 @@ export function createPlatform({ pluginDir, config }) {
       return synced
     },
   }
+}
+
+/**
+ * The persistent state directory for one profile. It lives beside the profile
+ * (not inside the installed package), so updating or reinstalling the plugin
+ * does not replace the source override, installed-skill record, or checkouts.
+ * Without a profile (tests, custom compositions) it falls back to the package.
+ * @param pluginDir - the installed package directory.
+ * @param profile - the live `profileContext`, when the Harness was profile-launched.
+ * @returns the absolute state directory for this profile.
+ */
+export function stateRootForProfile(pluginDir, profile) {
+  const dir = profile?.dir
+  return typeof dir === 'string' && dir !== '' ? join(dir, '.skill-platform') : join(pluginDir, '.skill-platform')
 }
 
 /** The project the panel should build, after resolving and preparing its source. */

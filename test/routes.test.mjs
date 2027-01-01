@@ -7,7 +7,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -157,6 +158,27 @@ test('serves an absolute directory picked outside the plugin', async () => {
     assert.equal(payload.source.dir, outside)
   } finally {
     await rm(outside, { recursive: true, force: true })
+    await sandbox.dispose()
+  }
+})
+
+test('keeps state outside the installed plugin directory', async () => {
+  const sandbox = await workspace()
+  const stateRoot = join(sandbox.root, 'profile', '.skill-platform')
+  try {
+    await mkdir(join(sandbox.pluginDir, 'content'), { recursive: true })
+    await writeFile(join(sandbox.pluginDir, 'content', 'panel.jsx'), 'export default function A() { return <p>panel</p> }\n')
+    const platform = createPlatform({
+      pluginDir: sandbox.pluginDir,
+      config: { source: { kind: 'local', dir: 'content' } },
+      stateRoot,
+    })
+    await platform.configure({ source: { kind: 'local', dir: 'content' } })
+    const stored = JSON.parse(await readFile(join(stateRoot, 'source.json'), 'utf8'))
+    assert.equal(stored.source.kind, 'local')
+    assert.equal(existsSync(join(sandbox.pluginDir, '.skill-platform')), false)
+    assert.equal(platform.paths.root, stateRoot)
+  } finally {
     await sandbox.dispose()
   }
 })

@@ -16,6 +16,7 @@ import {
   checkoutReady,
   contentDirOf,
   describeSource,
+  migrateLegacyState,
   missingPackages,
   normalizeSource,
   packageNameOf,
@@ -24,6 +25,7 @@ import {
   syncCheckout,
   writeSourceState,
 } from '../source.js'
+import { stateRootForProfile } from '../index.js'
 
 const run = promisify(execFile)
 const contentDir = fileURLToPath(new URL('../content/', import.meta.url))
@@ -167,7 +169,7 @@ test('installs a missing package automatically and rebuilds once', async () => {
 
 test('normalizes source descriptions and package names', () => {
   assert.deepEqual(normalizeSource({ kind: 'git', repo: '  https://example.com/a.git ', ref: 'main', subdir: 'app' }), {
-    kind: 'git', dir: 'content', repo: 'https://example.com/a.git', ref: 'main', subdir: 'app', install: 'auto',
+    kind: 'git', dir: '', repo: 'https://example.com/a.git', ref: 'main', subdir: 'app', install: 'auto',
   })
   assert.equal(normalizeSource({ kind: 'nope' }).kind, 'local')
   assert.equal(normalizeSource({ kind: 'git', install: 'always' }).install, 'auto')
@@ -175,6 +177,33 @@ test('normalizes source descriptions and package names', () => {
   assert.equal(packageNameOf('./local'), null)
   assert.equal(packageNameOf('dayjs'), 'dayjs')
   assert.deepEqual(describeSource(normalizeSource({ kind: 'git', repo: 'r', ref: 'dev' }), 'abcdef1234').revision, 'abcdef1')
+})
+
+test('keeps state under the profile directory and migrates the legacy sandbox', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'skill-platform-state-move-'))
+  try {
+    const pluginDir = join(root, 'plugin')
+    const stateRoot = join(root, 'profile', '.skill-platform')
+    await mkdir(join(pluginDir, '.skill-platform'), { recursive: true })
+    await writeFile(join(pluginDir, '.skill-platform', 'source.json'), JSON.stringify({ source: { kind: 'git', repo: 'r' } }))
+    await writeFile(join(pluginDir, '.skill-platform', 'skills.json'), JSON.stringify({ installed: ['a'] }))
+
+    const paths = projectPaths(pluginDir, stateRoot)
+    assert.equal(paths.root, stateRoot)
+    assert.deepEqual(migrateLegacyState(pluginDir, paths), ['source.json', 'skills.json'])
+    assert.equal(await readFile(paths.stateFile, 'utf8'), JSON.stringify({ source: { kind: 'git', repo: 'r' } }))
+    assert.equal(await readFile(join(paths.root, 'skills.json'), 'utf8'), JSON.stringify({ installed: ['a'] }))
+
+    // A newer state file always wins; migration runs only for missing files.
+    await writeFile(paths.stateFile, '{"source":null}')
+    assert.deepEqual(migrateLegacyState(pluginDir, paths), [])
+    assert.equal(await readFile(paths.stateFile, 'utf8'), '{"source":null}')
+
+    assert.equal(stateRootForProfile(pluginDir, { dir: join(root, 'profile') }), stateRoot)
+    assert.equal(stateRootForProfile(pluginDir, undefined), join(pluginDir, '.skill-platform'))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('persists and clears a source override', async () => {
