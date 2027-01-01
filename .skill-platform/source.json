@@ -1,9 +1,9 @@
 {
   "source": {
-    "kind": "local",
+    "kind": "git",
     "dir": "/Users/facaishu/Desktop/content",
-    "repo": "",
-    "ref": "",
+    "repo": "git@github.com:SoldOut200114/my-skills.git",
+    "ref": "master",
     "subdir": "",
     "install": "auto"
   }
